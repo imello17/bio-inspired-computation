@@ -1,9 +1,15 @@
 """Equal-budget experiment: SFLA grid vs PSO vs real-coded GA at 30,000 evaluations.
 
 Every run, of every method and setting, stops after exactly BUDGET objective
-evaluations (the initial population included). Seeds are shared: run `trial` on a
-function uses the same seed, and therefore the same 60 starting points, for all
-nine SFLA settings, PSO and the GA.
+evaluations (the initial population included).
+
+Seeds: each SFLA setting uses exactly the seeds of the fixed-shuffle experiment
+(run_fixed_shuffle.seed_for), so every equal-budget run is a continuation of the
+corresponding fixed-shuffle run: its first E evaluations are identical, where E is
+what that run used in the fixed experiment. The script checks this for every run
+(results/prefix_check.csv). PSO and the GA use the seeds of the m = 3, q = 1
+setting (20260427 + 10000 * function + trial), so for that setting all three
+methods start from the same 60 points.
 
 Why 30,000: in the fixed-200-shuffle experiment, runs used between 660 evaluations
 (m = 3, q = 1) and 21,536 (m = 12, q = 8); see results/fixed_shuffle_summary.csv.
@@ -33,6 +39,7 @@ import plot_style
 from baselines import pso, real_ga
 from benchmarks import FUNCTIONS, Problem
 from run_fixed_shuffle import CONFIGS, plot_heatmap
+from run_fixed_shuffle import seed_for as fixed_seed_for
 from sfla import sfla
 
 HERE = Path(__file__).resolve().parent
@@ -48,16 +55,19 @@ CHECKPOINT = 250  # convergence curves are stored every 250 evaluations
 METHODS = [f"SFLA m={m} q={q}" for m, q in CONFIGS] + ["PSO", "GA"]
 
 
-def seed_for(function_id, trial):
-    return 20260427 + 10000 * function_id + trial
+def seed_for(function_id, method, trial):
+    if method.startswith("SFLA"):
+        m, q = (int(part.split("=")[1]) for part in method.split()[1:])
+        return fixed_seed_for(function_id, CONFIGS.index((m, q)), trial)
+    return fixed_seed_for(function_id, 0, trial)  # PSO and GA: the m=3, q=1 seeds
 
 
 def run_method(args):
     function_id, method = args
     function_name = FUNCTIONS[function_id]
-    rows, curves = [], []
+    rows, curves, trajectories = [], [], []
     for trial in range(TRIALS):
-        seed = seed_for(function_id, trial)
+        seed = seed_for(function_id, method, trial)
         rng = np.random.default_rng(seed)
         problem = Problem(function_name, DIMENSION, budget=BUDGET)
         shuffles = ""
@@ -73,7 +83,37 @@ def run_method(args):
         assert problem.evals == BUDGET, (method, problem.evals)
         rows.append([function_name, method, trial, seed, problem.best, problem.evals, shuffles])
         curves.append(problem.best_so_far[CHECKPOINT - 1 :: CHECKPOINT].copy())
-    return function_name, method, rows, np.array(curves)
+        trajectories.append(problem.best_so_far.copy())
+    return function_name, method, rows, np.array(curves), trajectories
+
+
+def check_prefix(trajectories):
+    """Each equal-budget SFLA run must reproduce its fixed-shuffle run as a prefix."""
+    fixed_path = RESULTS_DIR / "fixed_shuffle_runs.csv"
+    if not fixed_path.exists():
+        print("results/fixed_shuffle_runs.csv not found; run run_fixed_shuffle.py first to check prefixes")
+        return
+    with fixed_path.open() as f:
+        fixed = {(r["function"], int(r["memeplexes"]), int(r["local_iters"]), int(r["trial"])): r
+                 for r in csv.DictReader(f)}
+    rows, matches = [], 0
+    for fn in FUNCTIONS:
+        for m, q in CONFIGS:
+            for trial, trajectory in enumerate(trajectories[(fn, f"SFLA m={m} q={q}")]):
+                r = fixed[(fn, m, q, trial)]
+                evals, old_final = int(r["evaluations"]), float(r["final_best"])
+                same = bool(trajectory[evals - 1] == old_final)
+                matches += same
+                rows.append([fn, m, q, trial, r["seed"], evals, old_final, trajectory[evals - 1],
+                             trajectory[-1], same])
+    with (RESULTS_DIR / "prefix_check.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["function", "memeplexes", "local_iters", "trial", "seed", "fixed_evaluations",
+                         "fixed_final_best", "equal_budget_best_at_fixed_evaluations",
+                         "equal_budget_final_best", "identical"])
+        writer.writerows(rows)
+    print(f"Prefix check: {matches}/{len(rows)} equal-budget SFLA runs reproduce their fixed-shuffle run exactly")
+    assert matches == len(rows), "an equal-budget run diverged from its fixed-shuffle run"
 
 
 def iqr(values):
@@ -157,10 +197,14 @@ def main():
         outputs = list(pool.map(run_method, tasks))
 
     rows, finals, curves = [], {}, {}
-    for function_name, method, method_rows, method_curves in outputs:
+    trajectories = {}
+    for function_name, method, method_rows, method_curves, method_trajectories in outputs:
         rows.extend(method_rows)
         finals[(function_name, method)] = np.array([r[4] for r in method_rows])
         curves[(function_name, method)] = method_curves
+        trajectories[(function_name, method)] = method_trajectories
+
+    check_prefix(trajectories)
 
     with (RESULTS_DIR / "equal_budget_runs.csv").open("w", newline="") as f:
         writer = csv.writer(f)
