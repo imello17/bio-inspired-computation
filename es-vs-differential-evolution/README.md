@@ -48,7 +48,8 @@ At the same budget DE is still better, but the gap is far smaller than the first
 write-up suggested. Its 20× gap in means (28.9 vs 1.42) came mostly from giving DE
 2.9× more evaluations. With the same budget the medians differ by about 1.3× (15.9 vs 12.5).
 The convergence curves also change the story: the ES descends **faster** for the
-first ~25,000 evaluations, and DE only overtakes it once the ES slows down inside
+first 22,000 evaluations (median best 62.4 vs 135.0 at 10,000), the medians stay
+close from 22,000 to 31,000, and DE stays ahead from 31,000 on, once the ES slows inside
 the valley. The ES is also much less reliable. 5 of 30 runs stall between 62 and
 78, while one run reaches 0.99. That spread fits comma selection, which can lose a
 good parent, and per-coordinate step sizes, which can't align with a diagonal valley.
@@ -59,6 +60,7 @@ Neither method reaches the minimum within 70,000 evaluations.
 - `results/runs.csv`: every run (method, seed, evaluations, final value)
 - `results/summary.csv`: median, IQR, mean and std per method
 - `results/tests.csv`: rank-sum tests
+- `results/convergence.csv`: median and IQR of best-so-far every 1,000 evaluations
 - `figures/convergence.png`: best objective vs evaluations at the equal budget (median, IQR band)
 - `figures/final_values.png`: final value of every seed
 - `figures/rosenbrock_landscape.png`: the 2-D Rosenbrock valley

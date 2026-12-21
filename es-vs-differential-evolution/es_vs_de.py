@@ -20,7 +20,7 @@ original five):
     write-up, kept for comparison.
 
 Outputs:
-  results/runs.csv, results/summary.csv, results/tests.csv
+  results/runs.csv, results/summary.csv, results/tests.csv, results/convergence.csv
   figures/convergence.png, figures/final_values.png, figures/rosenbrock_landscape.png
 """
 
@@ -118,8 +118,9 @@ def median_iqr(values):
 def plot_convergence(traces):
     import matplotlib.pyplot as plt
 
-    grid = np.linspace(2_000, BUDGET, 120)
+    grid = np.arange(1, BUDGET // 1_000 + 1) * 1_000  # every 1,000 evaluations
     fig, ax = plt.subplots(figsize=(7.0, 3.8))
+    table = {"evaluations": grid}
     for slot, (method, label) in enumerate([("ES", "ES (μ=20, λ=140)"), ("DE equal budget", "DE (scipy)")]):
         curves = []
         for trace in traces[method]:
@@ -128,6 +129,8 @@ def plot_convergence(traces):
             idx = np.searchsorted(evals, grid, side="right") - 1
             curves.append(np.minimum.accumulate(best)[np.clip(idx, 0, None)])
         q25, median, q75 = np.percentile(np.array(curves), [25, 50, 75], axis=0)
+        key = "es" if method == "ES" else "de"
+        table[f"{key}_median"], table[f"{key}_q25"], table[f"{key}_q75"] = median, q25, q75
         color = plot_style.SERIES[slot]
         ax.plot(grid, median, color=color, label=label)
         ax.fill_between(grid, q25, q75, color=color, alpha=0.18, linewidth=0)
@@ -140,6 +143,14 @@ def plot_convergence(traces):
     fig.tight_layout()
     fig.savefig(FIG_DIR / "convergence.png")
     plt.close(fig)
+
+    # Median / IQR of best-so-far across seeds, every 1,000 evaluations.
+    columns = list(table)
+    with (RESULTS_DIR / "convergence.csv").open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(columns)
+        for i in range(len(grid)):
+            writer.writerow([int(grid[i])] + [f"{table[c][i]:.6g}" for c in columns[1:]])
 
 
 def plot_final_values(finals):
