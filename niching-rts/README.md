@@ -57,8 +57,8 @@ peaks in all 30 runs; RTS ended on all 5 peaks in all 30 runs.
 | 30 | 5.00 | 0.00 | 5 | 5 | 0/0/0/0/0/30 |
 | 40 | 5.00 | 0.00 | 5 | 5 | 0/0/0/0/0/30 |
 
-Even w = 2 beats the baseline (every run keeps at least one extra peak, most keep
-two or three), but reliable coverage of all five peaks needs w ≥ 20 here; at w = 10
+Even w = 2 beats the baseline on average (25 of 30 runs keep two or three peaks;
+5 end on one), but reliable coverage of all five peaks needs w ≥ 20 here; at w = 10
 about a quarter of runs lose one peak. With 50 individuals and five niches, a window
 of 20 almost always contains a member of the offspring's own niche.
 
