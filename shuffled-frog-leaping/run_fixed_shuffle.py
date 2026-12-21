@@ -100,7 +100,7 @@ def plot_heatmap(summary, path, title, value_key, show_evals):
     """One panel per function; each panel has its own colour scale."""
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(1, 3, figsize=(11.5, 3.6), constrained_layout=True)
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 3.8), constrained_layout=True)
     for axis, function_name in zip(axes, FUNCTIONS):
         matrix = np.zeros((len(MEMEPLEX_OPTIONS), len(LOCAL_ITER_OPTIONS)))
         evals = np.zeros_like(matrix)
@@ -121,12 +121,12 @@ def plot_heatmap(summary, path, title, value_key, show_evals):
             for j in range(matrix.shape[1]):
                 light_cell = (matrix[i, j] - lo) / (hi - lo + 1e-12) > 0.55
                 ink = "#191919" if light_cell else plot_style.TEXT
-                label = f"{matrix[i, j]:.1f}"
+                label = f"{matrix[i, j]:.2f}"
                 if show_evals:
                     label += f"\n{evals[i, j] / 1000:.1f}k evals"
                 axis.text(j, i, label, ha="center", va="center", fontsize=8, color=ink)
         colorbar = fig.colorbar(image, ax=axis, shrink=0.9)
-        colorbar.set_label("log10 median final objective\n(lower is better)", color=plot_style.TEXT)
+        colorbar.set_label("log10 median (lower = better)", color=plot_style.TEXT)
         colorbar.ax.tick_params(colors=plot_style.TEXT_MUTED)
         colorbar.outline.set_edgecolor(plot_style.GRID)
     fig.suptitle(title, color=plot_style.TEXT, fontsize=11)
